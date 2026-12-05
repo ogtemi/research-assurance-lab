@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research Assurance Lab</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; color:#18242e; background:#eff3f7; font:17px/1.55 system-ui,sans-serif }
+  main { max-width:46rem; margin:6vh auto; padding:1.5rem }
+  h1 { font-size:clamp(2rem,6vw,3.3rem); line-height:1.08; margin-block:0 1.2rem }
+  section { padding:1.2rem; border:1px solid #aebac6; border-radius:12px; background:white }
+  select, button { font:inherit; padding:.55rem; color:inherit }
+  button { background:#153f64; color:white; border-radius:5px; border:0; cursor:pointer }
+  ul { padding-inline-start:1.4rem }
+  li { margin-block:.8rem }
+  li button { margin-inline-start:.7rem }
+  :focus-visible { outline:3px solid #ad550c; outline-offset:3px }
+</style>
+<main>
+  <h1>Research Assurance Lab</h1>
+  <section aria-label="Research catalog">
+    <label for="persona">Demo access</label>
+    <select id="persona">
+      <option value="">Public reader</option>
+      <option value="demo-active">Active subscriber</option>
+      <option value="demo-expired">Expired subscription</option>
+    </select>
+    <h2>Research catalog</h2>
+    <ul aria-label="Research titles"></ul>
+    <p role="status"></p>
+    <article aria-label="Research preview"></article>
+  </section>
+</main>
+<script type="module">
+  const persona = document.querySelector('select');
+  const list = document.querySelector('ul');
+  const status = document.querySelector('[role=status]');
+  const preview = document.querySelector('article');
+  let view = 0;
+  persona.addEventListener('change', () => {
+    view++;
+    preview.textContent = '';
+    status.textContent = '';
+  });
+  async function open(id) {
+    const request = ++view;
+    preview.textContent = '';
+    status.textContent = 'Loading research…';
+    try {
+      const headers = persona.value ? { authorization: 'Bearer ' + persona.value } : {};
+      const response = await fetch('/api/research/' + id, { headers });
+      const data = await response.json();
+      if (request !== view) return;
+      status.textContent = response.ok ? 'Research opened.' : data.error;
+      if (response.ok) preview.textContent = data.body;
+    } catch {
+      if (request === view) status.textContent = 'Connection interrupted. Try again.';
+    }
+  }
+  try {
+    const response = await fetch('/api/catalog');
+    if (!response.ok) throw new Error();
+    for (const entry of await response.json()) {
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      item.textContent = entry.title + (entry.visibility === 'subscriber' ? ' · Subscriber' : ' · Public');
+      button.textContent = 'Open';
+      button.setAttribute('aria-label', 'Open ' + entry.title);
+      button.addEventListener('click', () => open(entry.id));
+      item.append(button);
+      list.append(item);
+    }
+  } catch {
+    status.textContent = 'Catalog unavailable. Reload to try again.';
+  }
+</script>
